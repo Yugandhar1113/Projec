@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Road Traffic Accident Prediction</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        .hero-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 60px 0;
+        }
+        .card {
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border: none;
+            margin-bottom: 20px;
+        }
+        .form-control:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+        }
+        .prediction-result {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .severity-minor { color: #28a745; font-weight: bold; }
+        .severity-moderate { color: #ffc107; font-weight: bold; }
+        .severity-severe { color: #fd7e14; font-weight: bold; }
+        .severity-fatal { color: #dc3545; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <!-- Hero Section -->
+    <div class="hero-section">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-8 mx-auto text-center">
+                    <h1 class="display-4 mb-4">
+                        <i class="fas fa-car-crash me-3"></i>
+                        Road Traffic Accident Prediction
+                    </h1>
+                    <p class="lead">Predict accident severity using machine learning models to improve road safety</p>
+                    <button class="btn btn-light btn-lg" onclick="trainModel()">
+                        <i class="fas fa-brain me-2"></i>Train Model
+                    </button>
+                    <div class="mt-3">
+                        {% if current_user.is_authenticated %}
+                          <span class="me-2">Signed in as <strong>{{ current_user.username }}</strong></span>
+                          <a class="btn btn-outline-light btn-sm" href="{{ url_for('logout') }}">Logout</a>
+                        {% else %}
+                          <a class="btn btn-outline-light btn-sm" href="{{ url_for('login') }}">Login</a>
+                          <a class="btn btn-outline-light btn-sm ms-2" href="{{ url_for('register') }}">Register</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container mt-5">
+        <div class="row">
+            <!-- Prediction Form -->
+            <div class="col-lg-6">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h4 class="mb-0">
+                            <i class="fas fa-calculator me-2"></i>
+                            Accident Severity Prediction
+                        </h4>
+                    </div>
+                    <div class="card-body">
+                        <form id="predictionForm">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="age" class="form-label">Age</label>
+                                    <input type="number" class="form-control" id="age" name="age" min="18" max="80" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="gender" class="form-label">Gender</label>
+                                    <select class="form-select" id="gender" name="gender" required>
+                                        <option value="">Select Gender</option>
+                                        <option value="Male">Male</option>
+                                        <option value="Female">Female</option>
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="weather" class="form-label">Weather Condition</label>
+                                    <select class="form-select" id="weather" name="weather" required>
+                                        <option value="">Select Weather</option>
+                                        <option value="Clear">Clear</option>
+                                        <option value="Rain">Rain</option>
+                                        <option value="Snow">Snow</option>
+                                        <option value="Fog">Fog</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="road_type" class="form-label">Road Type</label>
+                                    <select class="form-select" id="road_type" name="road_type" required>
+                                        <option value="">Select Road Type</option>
+                                        <option value="Highway">Highway</option>
+                                        <option value="City">City</option>
+                                        <option value="Rural">Rural</option>
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="time_of_day" class="form-label">Time of Day</label>
+                                    <select class="form-select" id="time_of_day" name="time_of_day" required>
+                                        <option value="">Select Time</option>
+                                        <option value="Morning">Morning</option>
+                                        <option value="Afternoon">Afternoon</option>
+                                        <option value="Evening">Evening</option>
+                                        <option value="Night">Night</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="day_of_week" class="form-label">Day of Week</label>
+                                    <select class="form-select" id="day_of_week" name="day_of_week" required>
+                                        <option value="">Select Day</option>
+                                        <option value="Monday">Monday</option>
+                                        <option value="Tuesday">Tuesday</option>
+                                        <option value="Wednesday">Wednesday</option>
+                                        <option value="Thursday">Thursday</option>
+                                        <option value="Friday">Friday</option>
+                                        <option value="Saturday">Saturday</option>
+                                        <option value="Sunday">Sunday</option>
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="speed_limit" class="form-label">Speed Limit (mph)</label>
+                                    <input type="number" class="form-control" id="speed_limit" name="speed_limit" min="30" max="80" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="vehicle_type" class="form-label">Vehicle Type</label>
+                                    <select class="form-select" id="vehicle_type" name="vehicle_type" required>
+                                        <option value="">Select Vehicle</option>
+                                        <option value="Car">Car</option>
+                                        <option value="Truck">Truck</option>
+                                        <option value="Motorcycle">Motorcycle</option>
+                                        <option value="Bus">Bus</option>
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-4 mb-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="alcohol_involved" name="alcohol_involved" value="1">
+                                        <label class="form-check-label" for="alcohol_involved">
+                                            Alcohol Involved
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="distraction" name="distraction" value="1">
+                                        <label class="form-check-label" for="distraction">
+                                            Driver Distraction
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label for="previous_accidents" class="form-label">Previous Accidents</label>
+                                    <input type="number" class="form-control" id="previous_accidents" name="previous_accidents" min="0" max="10" value="0">
+                                </div>
+                            </div>
+                            
+                            <button type="submit" class="btn btn-primary btn-lg w-100">
+                                <i class="fas fa-predict me-2"></i>Predict Accident Severity
+                            </button>
+                        </form>
+                        
+                        <!-- Prediction Result -->
+                        <div id="predictionResult" class="prediction-result" style="display: none;">
+                            <h5><i class="fas fa-chart-line me-2"></i>Prediction Result</h5>
+                            <div id="predictionText"></div>
+                            <div id="probabilityChart"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Visualizations -->
+            <div class="col-lg-6">
+                <div class="card">
+                    <div class="card-header bg-success text-white">
+                        <h4 class="mb-0">
+                            <i class="fas fa-chart-bar me-2"></i>
+                            Data Visualizations
+                        </h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="btn-group mb-3" role="group">
+                            <button class="btn btn-success" onclick="loadVisualizations()">
+                                <i class="fas fa-chart-bar me-2"></i>Data Charts
+                            </button>
+                            <button class="btn btn-info" onclick="loadModelInfo()">
+                                <i class="fas fa-brain me-2"></i>Model Info
+                            </button>
+                        </div>
+                        <div id="visualizations"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Train model
+        async function trainModel() {
+            try {
+                const response = await fetch('/train', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    let message = `Model trained successfully!\nAccuracy: ${(result.accuracy * 100).toFixed(2)}%\n\n`;
+                    message += 'Feature Importance:\n';
+                    for (const [feature, importance] of Object.entries(result.feature_importance)) {
+                        message += `${feature}: ${(importance * 100).toFixed(2)}%\n`;
+                    }
+                    alert(message);
+                } else {
+                    alert('Error training model: ' + result.message);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+        
+        // Handle form submission
+        document.getElementById('predictionForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const data = {
+                age: Number(document.getElementById('age').value),
+                gender: document.getElementById('gender').value,
+                weather: document.getElementById('weather').value,
+                road_type: document.getElementById('road_type').value,
+                time_of_day: document.getElementById('time_of_day').value,
+                day_of_week: document.getElementById('day_of_week').value,
+                speed_limit: Number(document.getElementById('speed_limit').value),
+                vehicle_type: document.getElementById('vehicle_type').value,
+                alcohol_involved: document.getElementById('alcohol_involved').checked ? 1 : 0,
+                distraction: document.getElementById('distraction').checked ? 1 : 0,
+                previous_accidents: Number(document.getElementById('previous_accidents').value || 0),
+            };
+            
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    displayPrediction(result.prediction, result.probabilities);
+                } else {
+                    alert('Error: ' + result.message);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        });
+        
+        // Display prediction result
+        function displayPrediction(prediction, probabilities) {
+            const resultDiv = document.getElementById('predictionResult');
+            const predictionText = document.getElementById('predictionText');
+            const chartDiv = document.getElementById('probabilityChart');
+            
+            // Display prediction
+            const severityClass = `severity-${prediction.toLowerCase()}`;
+            predictionText.innerHTML = `
+                <div class="alert alert-info">
+                    <h6>Predicted Severity: <span class="${severityClass}">${prediction}</span></h6>
+                </div>
+            `;
+            
+            // Create probability chart
+            const labels = Object.keys(probabilities);
+            const values = Object.values(probabilities);
+            
+            const trace = {
+                x: labels,
+                y: values,
+                type: 'bar',
+                marker: {
+                    color: ['#28a745', '#ffc107', '#fd7e14', '#dc3545']
+                }
+            };
+            
+            const layout = {
+                title: 'Prediction Probabilities',
+                xaxis: { title: 'Severity Level' },
+                yaxis: { title: 'Probability' }
+            };
+            
+            Plotly.newPlot(chartDiv, [trace], layout);
+            
+            resultDiv.style.display = 'block';
+        }
+        
+        // Load visualizations
+        async function loadVisualizations() {
+            try {
+                const response = await fetch('/visualize');
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    const vizDiv = document.getElementById('visualizations');
+                    vizDiv.innerHTML = '';
+                    
+                    result.graphs.forEach((graph, index) => {
+                        const graphDiv = document.createElement('div');
+                        graphDiv.id = `graph${index}`;
+                        graphDiv.style.marginBottom = '20px';
+                        graphDiv.style.height = '400px';
+                        vizDiv.appendChild(graphDiv);
+                        
+                        const graphData = JSON.parse(graph);
+                        Plotly.newPlot(`graph${index}`, graphData.data, graphData.layout, {responsive: true});
+                    });
+                } else {
+                    alert('Error loading visualizations: ' + result.message);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+        
+        // Load model information
+        async function loadModelInfo() {
+            try {
+                const response = await fetch('/model_info');
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    const vizDiv = document.getElementById('visualizations');
+                    vizDiv.innerHTML = '';
+                    
+                    // Create feature importance chart
+                    const graphDiv = document.createElement('div');
+                    graphDiv.id = 'featureImportance';
+                    graphDiv.style.marginBottom = '20px';
+                    graphDiv.style.height = '500px';
+                    vizDiv.appendChild(graphDiv);
+                    
+                    const graphData = JSON.parse(result.feature_importance_chart);
+                    Plotly.newPlot('featureImportance', graphData.data, graphData.layout, {responsive: true});
+                    
+                    // Add feature importance table
+                    const tableDiv = document.createElement('div');
+                    tableDiv.innerHTML = `
+                        <h5>Feature Importance Details</h5>
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Feature</th>
+                                    <th>Importance</th>
+                                    <th>Percentage</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${Object.entries(result.feature_importance)
+                                    .sort((a, b) => b[1] - a[1])
+                                    .map(([feature, importance]) => `
+                                        <tr>
+                                            <td>${feature}</td>
+                                            <td>${importance.toFixed(4)}</td>
+                                            <td>${(importance * 100).toFixed(2)}%</td>
+                                        </tr>
+                                    `).join('')}
+                            </tbody>
+                        </table>
+                    `;
+                    vizDiv.appendChild(tableDiv);
+                } else {
+                    alert('Error loading model info: ' + result.message);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+    </script>
+</body>
+</html>
